@@ -239,3 +239,12 @@
         }
     }
 }
+
+.mcp-tools-content .character-access {
+    text-align: left;
+    margin-bottom: 0.75em;
+
+    summary { cursor: pointer; }
+    fieldset { max-height: 15em; overflow-y: auto; overflow-wrap: anywhere; }
+    .menu_button { width: auto; display: inline-block; }
+}

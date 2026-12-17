@@ -1,3 +1,4 @@
+import { invocationContext, shouldOffer } from './permissions.js';
 import { JsonError } from './json-error.js';
 
 export interface McpTool {
@@ -11,6 +12,7 @@ export interface McpTool {
  * A class for interacting with MCP servers.
  */
 export interface ServerConfig {
+  allowedCharacters?: string[];
   command?: string;
   args?: string[];
   env?: Record<string, string>;
@@ -88,7 +90,7 @@ export class MCPClient {
    */
   static async #fetchTools(serverName: string): Promise<void> {
     const context = SillyTavern.getContext();
-    const response = await fetch(`/api/plugins/${PLUGIN_ID}/servers/${serverName}/list-tools`, {
+    const response = await fetch(`/api/plugins/${PLUGIN_ID}/servers/${encodeURIComponent(serverName)}/list-tools`, {
       method: 'GET',
       headers: context.getRequestHeaders(),
     });
@@ -126,7 +128,9 @@ export class MCPClient {
     const context = SillyTavern.getContext();
     const toolId = `mcp_${serverName}_${tool.name}`;
 
-    context.registerFunctionTool({
+    // The bundled ST typings predate the shouldRegister hook.
+    const definition = {
+      shouldRegister: () => this.isConnected(serverName) && !!tool._enabled && shouldOffer(serverName),
       name: toolId,
       displayName: `${serverName}: ${tool.name}`,
       description: tool.description || `Tool from MCP server "${serverName}"`,
@@ -137,7 +141,8 @@ export class MCPClient {
       formatMessage: async (parameters: any) => {
         return `Calling MCP tool "${tool.name}" on server "${serverName}"`;
       },
-    });
+    };
+    context.registerFunctionTool(definition);
   }
 
   /**
@@ -185,7 +190,7 @@ export class MCPClient {
    */
   static async connect(name: string, config: ServerConfig): Promise<void> {
     const context = SillyTavern.getContext();
-    const response = await fetch(`/api/plugins/${PLUGIN_ID}/servers/${name}/start`, {
+    const response = await fetch(`/api/plugins/${PLUGIN_ID}/servers/${encodeURIComponent(name)}/start`, {
       method: 'POST',
       headers: context.getRequestHeaders(),
       body: JSON.stringify(config),
@@ -207,7 +212,7 @@ export class MCPClient {
    */
   static async disconnect(name: string): Promise<void> {
     const context = SillyTavern.getContext();
-    const response = await fetch(`/api/plugins/${PLUGIN_ID}/servers/${name}/stop`, {
+    const response = await fetch(`/api/plugins/${PLUGIN_ID}/servers/${encodeURIComponent(name)}/stop`, {
       method: 'POST',
       headers: context.getRequestHeaders(),
     });
@@ -412,7 +417,7 @@ export class MCPClient {
    */
   static async updateDisabledTools(serverName: string, disabledTools: string[]): Promise<void> {
     const context = SillyTavern.getContext();
-    const response = await fetch(`/api/plugins/${PLUGIN_ID}/servers/${serverName}/disabled-tools`, {
+    const response = await fetch(`/api/plugins/${PLUGIN_ID}/servers/${encodeURIComponent(serverName)}/disabled-tools`, {
       method: 'POST',
       headers: context.getRequestHeaders(),
       body: JSON.stringify({
@@ -460,10 +465,11 @@ export class MCPClient {
       throw new Error(`MCP server "${serverName}" is not connected.`);
     }
 
-    const response = await fetch(`/api/plugins/${PLUGIN_ID}/servers/${serverName}/call-tool`, {
+    const response = await fetch(`/api/plugins/${PLUGIN_ID}/servers/${encodeURIComponent(serverName)}/call-tool`, {
       method: 'POST',
       body: JSON.stringify({
         toolName,
+        generation: invocationContext(serverName),
         arguments: args,
       }),
       headers: context.getRequestHeaders(),
@@ -493,7 +499,7 @@ export class MCPClient {
       const { name: serverName } = server;
       try {
         // Request server to reload its tools
-        const response = await fetch(`/api/plugins/${PLUGIN_ID}/servers/${serverName}/reload-tools`, {
+        const response = await fetch(`/api/plugins/${PLUGIN_ID}/servers/${encodeURIComponent(serverName)}/reload-tools`, {
           method: 'POST',
           headers: context.getRequestHeaders(),
         });

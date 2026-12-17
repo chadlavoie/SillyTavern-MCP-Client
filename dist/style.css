@@ -202,3 +202,20 @@
 .mcp-tools-content .add-server-form .form-actions button i {
   font-size: 0.9em;
 }
+
+.mcp-tools-content .character-access {
+  text-align: left;
+  margin-bottom: 0.75em;
+}
+.mcp-tools-content .character-access summary {
+  cursor: pointer;
+}
+.mcp-tools-content .character-access fieldset {
+  max-height: 15em;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.mcp-tools-content .character-access .menu_button {
+  width: auto;
+  display: inline-block;
+}

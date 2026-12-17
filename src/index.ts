@@ -1,3 +1,5 @@
+import { endGeneration, startGeneration } from './permissions.js';
+import { setupPicker } from './character-picker.js';
 import { EventNames } from 'sillytavern-utils-lib/types';
 import { POPUP_TYPE } from 'sillytavern-utils-lib/types/popup';
 import { st_echo } from 'sillytavern-utils-lib/config';
@@ -68,6 +70,7 @@ async function handleUIChanges(): Promise<void> {
       labelSpan.html('<i class="fa-solid fa-spinner fa-spin"></i> Updating...');
 
       const enabled: boolean = toggle.prop('checked');
+      endGeneration();
       settings.enabled = enabled;
       globalContext.saveSettingsDebounced();
 
@@ -134,6 +137,8 @@ async function handleUIChanges(): Promise<void> {
         const serverNode = serverTemplate.content.cloneNode(true) as DocumentFragment;
         const serverSection = serverNode.querySelector('.server-tools-section')!;
         if (!isConnected) serverSection.classList.add('disabled');
+
+        setupPicker(serverSection, server.name, server.config.allowedCharacters);
 
         // Set server name and enabled state
         (serverSection.querySelector('h4') as HTMLHeadingElement).textContent = server.name;
@@ -223,15 +228,17 @@ async function handleUIChanges(): Promise<void> {
             toolItem.className = 'tool-item';
             toolItem.innerHTML = `
               <div class="tool-header">
-                <span class="tool-name">${tool.name}</span>
+                <span class="tool-name"></span>
                 <label class="checkbox_label">
                   <input type="checkbox" class="tool-toggle" ${tool._enabled ? 'checked' : ''} />
                   <span>Enable</span>
                 </label>
               </div>
-              <div class="tool-description">${tool.description || 'No description available'}</div>
+              <div class="tool-description"></div>
             `;
 
+            toolItem.querySelector('.tool-name')!.textContent = tool.name;
+            toolItem.querySelector('.tool-description')!.textContent = tool.description || 'No description available';
             const toolToggle = toolItem.querySelector('.tool-toggle') as HTMLInputElement & { dataset: DOMStringMap };
             toolToggle.dataset.server = server.name;
             toolToggle.dataset.tool = tool.name;
@@ -504,6 +511,11 @@ async function handleUIChanges(): Promise<void> {
 }
 
 function initializeEvents() {
+  globalContext.eventSource.on(EventNames.GENERATION_STARTED, startGeneration);
+  for (const event of [EventNames.GENERATION_ENDED, EventNames.GENERATION_STOPPED, EventNames.CHAT_CHANGED]) {
+    globalContext.eventSource.on(event, endGeneration);
+  }
+
   globalContext.eventSource.on(
     EventNames.CHAT_COMPLETION_SETTINGS_READY,
     async (payload: { tools?: any[]; chat_completion_source: string }) => {
